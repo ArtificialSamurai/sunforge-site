@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SunForge · Showroom</title>
+<meta name="description" content="Showroom-Ansicht für den Bildschirm vor Ort: gebaute Objekte auf der Karte, mit allen Beteiligten.">
+<script>try{var t=localStorage.getItem('sf-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --bg:#F7F5F0; --bg2:#EFECE4; --ink:#211F1A; --muted:#5D5A50; --faint:#6B675C;
+    --line:#DAD5C8; --sun:#8A5E06; --sun-bg:#E9A83C; --himmel1:#DCE4E6; --himmel2:#F3EEE3; --boden:#CFC9BA;
+    --tile-filter:saturate(.35) contrast(.92) brightness(1.04);
+  }
+  :root[data-theme="dark"]{
+    --bg:#141613; --bg2:#1B1E1A; --ink:#EDEAE2; --muted:#A6A294; --faint:#9A9688;
+    --line:#2E312B; --sun:#E0A440; --himmel1:#232A30; --himmel2:#3A3833; --boden:#20221E;
+    --tile-filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#141613; --bg2:#1B1E1A; --ink:#EDEAE2; --muted:#A6A294; --faint:#9A9688;
+      --line:#2E312B; --sun:#E0A440; --himmel1:#232A30; --himmel2:#3A3833; --boden:#20221E;
+      --tile-filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4);
+    }
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{font-size:clamp(16px,.55vw + 9px,24px)}
+  body{background:var(--bg);color:var(--ink);font-family:'Archivo',system-ui,sans-serif;line-height:1.5;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;touch-action:manipulation}
+  :focus-visible{outline:3px solid var(--sun-bg);outline-offset:2px}
+  h1,h2,h3{font-family:'Fraunces',Georgia,serif;font-weight:400;line-height:1.15}
+  [hidden]{display:none!important}
+
+  .app{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);height:100dvh}
+  .liste{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .kopf{padding:1.4rem 1.5rem .9rem}
+  .kopf .zeile{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+  .kopf .name{font-weight:600;margin-right:auto}
+  .kopf h1{font-size:2.1rem;font-weight:300;margin-bottom:1rem;text-wrap:balance}
+  .knopf{min-height:2.9rem;padding:0 1.1rem;border-radius:999px;border:1px solid var(--line);background:var(--bg);white-space:nowrap}
+  .knopf.rund{width:2.9rem;padding:0}
+  .knopf.haupt{background:var(--sun-bg);border-color:var(--sun-bg);color:#211F1A;font-weight:600}
+  .chips{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;padding:.25rem;margin:0 -.25rem}
+  .chips::-webkit-scrollbar{display:none}
+  .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  #fUnt:empty{display:none}
+  .chip span{opacity:.7;margin-left:.35rem;font-variant-numeric:tabular-nums}
+  .stand{display:flex;align-items:center;gap:.8rem;min-height:2.9rem;color:var(--muted);font-size:.92rem;margin-top:.5rem}
+  .stand .knopf{min-height:2.75rem;font-size:.9rem;margin-left:auto}
+  .karten{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;padding:.4rem 1.5rem 1.5rem;align-content:start}
+  .karte{content-visibility:auto;contain-intrinsic-size:auto 14rem;display:block;width:100%;text-align:left;background:none;border:0;border-radius:.8rem}
+  .bild{display:block;overflow:hidden;border-radius:.8rem;aspect-ratio:4/3;background:var(--bg2)}
+  .bild svg,.bild img{display:block;width:100%;height:100%;object-fit:cover}
+  .karte h3{font-size:1.15rem;margin:.6rem 0 .1rem}
+  .karte p{color:var(--muted);font-size:.88rem}
+
+  .privat{grid-column:1/-1;border-top:1px solid var(--line);margin-top:.6rem;padding-top:1.1rem}
+  .privat h3{font-size:1.15rem;margin-bottom:.5rem}
+  .privat ul{list-style:none;columns:2;column-gap:1.6rem}
+  .privat li{break-inside:avoid}
+  .privat button{display:flex;gap:.6rem;align-items:center;width:100%;min-height:2.75rem;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;font-size:.92rem}
+  .privat span{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+  .punkt{width:100%;height:100%;display:grid;place-items:center}
+  .punkt i{width:.85rem;height:.85rem;border-radius:50%;background:#8A5E06;border:2px solid #F7F5F0;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .hin{display:flex;align-items:center;gap:1rem;margin-bottom:1.6rem}
+  .hin svg{width:7.5rem;height:7.5rem;flex:none;background:#fff;border-radius:.5rem;display:block}
+  .hin p{color:var(--muted);font-size:.95rem;max-width:24ch}
+  .hin b{display:block;color:var(--ink);font-weight:600}
+  .hin a{display:none}
+  .kartenfeld{position:relative;min-height:0}
+  #map{position:absolute;inset:0;background:var(--bg2);font:inherit;z-index:0}
+  .leaflet-tile-pane{filter:var(--tile-filter)}
+  .pin{width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #F7F5F0;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .pin svg,.pin img{display:block;width:100%;height:100%;object-fit:cover}
+  .bund{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--sun-bg);color:#211F1A;border:3px solid #F7F5F0;box-shadow:0 2px 10px rgba(0,0,0,.35);font-weight:600;font-size:1.2rem}
+  .leaflet-cluster-anim .leaflet-marker-icon{transition:transform .3s ease-out,opacity .3s ease-in}
+  .suche{position:absolute;z-index:2;top:1.2rem;right:1.2rem;display:flex;gap:.4rem;max-width:calc(100% - 2.4rem)}
+  .suche input{min-height:2.9rem;width:15rem;min-width:0;border:1px solid var(--line);border-radius:999px;background:var(--bg);padding:0 1.2rem}
+  .suche input::placeholder{color:var(--faint);opacity:1}
+  .demo{position:absolute;z-index:2;left:1.2rem;bottom:1.8rem;background:var(--ink);color:var(--bg);border-radius:.5rem;padding:.4rem .8rem;font-size:.85rem}
+
+  .blatt{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-columns:57fr 43fr}
+  .blatt .gross{min-height:0;overflow:hidden}
+  .gross svg,.gross img{display:block;width:100%;height:100%;object-fit:cover}
+  .blatt .inhalt{overflow-y:auto;padding:1.4rem 2rem 2rem;display:flex;flex-direction:column}
+  .blatt .oben{display:flex;justify-content:flex-end;margin-bottom:1.2rem}
+  .blatt h2{font-size:2.5rem;font-weight:300;text-wrap:balance}
+  .blatt .ort{color:var(--muted);margin:.3rem 0 1rem}
+  .blatt .text{max-width:46ch;font-size:1.08rem}
+  .werte{display:flex;flex-wrap:wrap;gap:.8rem 2rem;margin:1.4rem 0}
+  .werte div{display:flex;flex-direction:column-reverse}
+  .werte dt{color:var(--muted);font-size:.85rem}
+  .werte dd{font-size:1.25rem;font-variant-numeric:tabular-nums}
+  .kette{list-style:none;border-top:1px solid var(--line);margin-bottom:1.6rem}
+  .kette button{display:grid;grid-template-columns:7.5rem 1fr auto;gap:.6rem;align-items:center;width:100%;min-height:3.3rem;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)}
+  .kette span{color:var(--muted);font-size:.9rem}
+  .kette em{font-style:normal;color:var(--sun);font-size:.9rem}
+  .aktionen{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:auto}
+
+  .merk{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;padding:1.4rem 2rem 2rem}
+  .merk .oben{display:flex;align-items:center;gap:.8rem;margin-bottom:1.4rem}
+  .merk h2{font-size:2.1rem;font-weight:300;margin-right:auto}
+  .merk .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1.2rem;margin-bottom:1.6rem}
+  .merk .raster .knopf{margin-top:.6rem}
+
+  .start{position:fixed;inset:0;z-index:30;width:100%;border:0;text-align:left;background:#16181A;color:#F7F5F0;overflow:hidden}
+  .start .bg{position:absolute;inset:0}
+  .start .bg svg,.start .bg img{width:100%;height:100%;object-fit:cover;display:block}
+  .start .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(18,20,22,.96),rgba(18,20,22,.84) 38%,rgba(18,20,22,0) 85%)}
+  .start .worte{position:absolute;left:clamp(1.5rem,6vw,7rem);right:1.5rem;bottom:clamp(3rem,12vh,9rem);display:block}
+  .start strong{display:block;font-family:'Fraunces',Georgia,serif;font-weight:300;font-size:clamp(2.6rem,5.4vw,6.5rem);line-height:1.04;max-width:11ch;margin-bottom:1.6rem}
+  .start .los{display:inline-flex;align-items:center;min-height:3.4rem;padding:0 1.8rem;border-radius:999px;background:#E9A83C;color:#211F1A;font-weight:600;font-size:1.1rem}
+
+  .frage{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:1.5rem}
+  .frage div{background:var(--bg);border-radius:1.1rem;padding:2rem;max-width:28rem;text-align:center}
+  .frage h2{font-size:1.8rem;margin-bottom:.4rem}
+  .frage p{color:var(--muted);margin-bottom:1.3rem}
+
+  @media (orientation:portrait) and (min-width:1000px){html{font-size:22px}}
+  @media (max-width:600px){.hin svg,.hin p{display:none!important}.hin a{color:var(--ink);display:inline-flex;align-items:center;text-decoration:none}}
+  @media (max-width:860px),(orientation:portrait){
+    .app{grid-template-columns:minmax(0,1fr);grid-template-rows:42dvh minmax(0,1fr)}
+    .kartenfeld{order:-1}
+    .kopf{padding:1rem 1rem .5rem}.kopf h1{display:none}.kopf .zeile{margin-bottom:.6rem}
+    .karten{padding:.4rem 1rem 1rem}
+    .blatt{grid-template-columns:minmax(0,1fr);grid-template-rows:36dvh minmax(0,1fr)}
+    .blatt .inhalt,.merk{padding:1rem}
+    .blatt h2{font-size:1.9rem}
+    .kette button{grid-template-columns:5.6rem 1fr auto}
+    .suche input{width:11rem}
+    .werte{gap:.2rem 1.1rem}.werte dd{font-size:1.05rem}
+    .privat ul{columns:1}
+    .suche{top:.8rem;right:.8rem}.demo{left:.8rem;bottom:1.6rem}
+  }
+</style>
+<meta name="robots" content="noindex">
+<script src="config.js"></script>
+<script src="gate.js"></script>
+</head>
+<body>
+
+<main class="app" id="app">
+  <section class="liste" aria-label="Objekte">
+    <div class="kopf">
+      <div class="zeile">
+        <span class="name" id="firma"></span>
+        <button class="knopf" id="btnMerk">Merkliste</button>
+        <button class="knopf rund" id="btnThema" aria-label="Hell oder dunkel">◐</button>
+        <button class="knopf rund" id="btnVoll" aria-label="Vollbild">⛶</button>
+      </div>
+      <h1>Was möchten Sie bauen?</h1>
+      <div class="chips" id="fSeg" role="group" aria-label="Segment"></div>
+      <div class="chips" id="fUnt" role="group" aria-label="Untergruppe"></div>
+      <div class="stand"><span id="stand" aria-live="polite"></span><button class="knopf" id="btnAlle" hidden>Alle zeigen</button></div>
+    </div>
+    <div class="karten" id="karten"></div>
+  </section>
+  <section class="kartenfeld" aria-label="Karte">
+    <div id="map"></div>
+    <form class="suche" id="suche"><input type="search" id="ort" placeholder="Ihr Bauort" aria-label="Ihr Bauort" autocomplete="off"><button class="knopf">Suchen</button></form>
+    <div class="demo" id="demo" hidden>Demo: Objekte und Firmen sind erfunden</div>
+  </section>
+</main>
+
+<section class="merk" id="merk" role="dialog" aria-modal="true" aria-label="Merkliste" hidden></section>
+<section class="blatt" id="blatt" role="dialog" aria-modal="true" aria-label="Objekt" hidden></section>
+<button class="start" id="start"><span class="bg" id="startbild"></span><span class="worte"><strong>Das haben wir gebaut.</strong><span class="los">Objekte entdecken</span></span></button>
+<div class="frage" id="frage" role="alertdialog" aria-modal="true" aria-labelledby="frageT" hidden><div><h2 id="frageT">Sind Sie noch da?</h2><p>Merkliste und Eingaben werden sonst gelöscht.</p><button class="knopf haupt" id="btnDa">Weitermachen</button></div></div>
+
+<script src="showroom-demo.js"></script>
+<script>/* Im Demo-Showroom wird nie etwas versendet */
+if (window.SF_SHOWROOM.demo) { window.SF_CONFIG.anfrage = Object.assign({}, window.SF_CONFIG.anfrage, { demo: true }); }</script>
+<script src="anfrage.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+(function(){
+"use strict";
+const S = window.SF_SHOWROOM, $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Fail closed: echte Objekte nur freigegeben, mit Foto und vollständig */
+const vollstaendig = o => o.freigegeben === true && o.foto && o.name && o.ort && o.jahr && o.leistung_kwp > 0
+  && Number.isFinite(o.lat) && Number.isFinite(o.lon) && o.kette && Object.keys(o.kette).length > 0;
+const OBJ = S.objekte.filter(o => S.demo || vollstaendig(o));
+/* Private Häuser: aus der Datei nur Ort und Eckwerte, nie mehr */
+const PRIVAT = (S.privat || []).flatMap(p => p.haeuser.map(([gebaeude, anwendung, leistung_kwp]) =>
+  ({ ort:p.ort, lat:p.lat, lon:p.lon, gebaeude, anwendung, leistung_kwp })));
+const imSegment = (o, s) => s.ab_kwp ? o.leistung_kwp >= s.ab_kwp : s.werte.includes(o[s.feld]);
+const leistung = k => k >= 1000 ? (k/1000).toLocaleString('de-CH', { maximumFractionDigits:1 }) + ' MWp' : Math.round(k) + ' kWp';
+const leer = () => ({ segment:null, unter:null, firma:null, zentrum:null, ortName:'', merk:[] });
+let z = leer(), offen = null;
+
+/* ---------- Bild: Foto oder Illustration nach Anwendung und Farbe ---------- */
+function ton(hex, d){
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) hex = '#2B3036';
+  return '#' + [1,3,5].map(i => Math.max(0, Math.min(255, parseInt(hex.substr(i,2),16) + d)).toString(16).padStart(2,'0')).join('');
+}
+let gid = 0;
+function bild(o){
+  if (o.foto) return `<img src="${esc(o.foto)}" alt="">`;
+  const f = o.farbe, g = 'h' + (++gid), glas = '#C9D3D2', wand = '#E4DDCE', wandS = '#C9C1B0';
+  let seed = [...o.id].reduce((s,c) => (s*31 + c.charCodeAt(0)) % 9973, 7);
+  const r = () => (seed = (seed*137 + 71) % 9973) / 9973;
+  const p = (x,y,w,h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ton(f, Math.round(r()*26-13))}"/>`;
+  let s = '';
+  if (o.anwendung === 'Alpin') {
+    s += `<path d="M0 190 L70 92 L118 142 L196 48 L262 128 L312 84 L400 176 V300 H0z" fill="#A9B4B8"/><path d="M196 48 L226 84 L204 98 L188 84 L170 80zM70 92 L88 111 L66 122 L52 117zM312 84 L334 107 L312 116 L294 101z" fill="#F7F8F7"/><path d="M0 214 Q120 170 230 192 T400 178 V300 H0z" fill="#E9ECEA"/>`;
+    for (let j=0;j<3;j++) for (let i=0;i<7+j;i++) { const w=38+j*4, h=34+j*7, x=52+i*w-j*26, y=182+j*34-i*1.5;
+      s += `<path d="M${x+w/2} ${y+h-4}v12" stroke="#59605F" stroke-width="3"/><path d="M${x+3} ${y} h${w-5} l-3 ${h} h-${w-5}z" fill="${ton(f,Math.round(r()*22-8))}"/><path d="M${x+2} ${y+h/2} h${w-6}" stroke="#7F93A3" stroke-width="1"/>`; }
+  } else if (o.anwendung === 'Freifläche') {
+    s += `<path d="M0 172 Q90 146 190 164 T400 152 V300 H0z" fill="#8FA07C"/><path d="M0 194 Q200 176 400 192 V300 H0z" fill="#A6B388"/>`;
+    for (let j=0;j<4;j++) { const y=190+j*25, w=26+j*8, h=11+j*4, n=Math.ceil(420/w);
+      for (let i=-1;i<n;i++) s += `<path d="M${i*w+j*9+6} ${y} h${w-1.5} l-6 ${h} h-${w-1.5}z" fill="${ton(f,Math.round(r()*22-8))}"/>`; }
+  } else if (o.anwendung === 'Flachdach') {
+    s += `<path d="M40 162 L112 104 H378 L340 162z" fill="${wand}"/><path d="M340 162 L378 104 V182 L340 240z" fill="${ton('#C9C1B0',-22)}"/><rect x="40" y="162" width="300" height="78" fill="${wandS}"/>`;
+    for (let j=0;j<4;j++) for (let i=0;i<13;i++) { const x=112+i*19.6-j*17, y=109+j*13;
+      s += `<path d="M${x} ${y} h18 l-12 10 h-18z" fill="${ton(f,Math.round(r()*24-10))}"/>`; }
+    for (let i=0;i<4;i++) s += `<rect x="${64+i*68}" y="194" width="42" height="46" fill="${i===1?'#F0D9A0':'#8D9693'}"/>`;
+  } else if (o.anwendung === 'Fassade') {
+    const turm = o.flaeche_m2 > 1200, x0 = turm?145:75, n = turm?6:13, rows = turm?11:6, y0 = turm?28:104, w = 19, h = 19;
+    s += `<path d="M${x0+n*w} ${y0} l42 14 V240 h-42z" fill="${ton(f,-34)}"/>`;
+    for (let j=0;j<rows;j++) for (let i=0;i<n;i++) {
+      const fen = turm ? (i%3===1) : (j%2===1 && i%3!==0);
+      s += fen ? `<rect x="${x0+i*w}" y="${y0+j*h}" width="${w-1}" height="${h-1}" fill="${r()>.75?'#F0D9A0':glas}"/>` : p(x0+i*w, y0+j*h, w-1, h-1);
+    }
+    const u = y0+rows*h; s += `<rect x="${x0}" y="${u}" width="${n*w}" height="${240-u}" fill="${wandS}"/><rect x="${x0+n*w/2-14}" y="${u+3}" width="28" height="${237-u}" fill="${glas}"/>`;
+  } else if (o.anwendung === 'Indach' || o.anwendung === 'Aufdach') {
+    const auf = o.anwendung === 'Aufdach';
+    if (auf) s += '<path d="M112 80 H310 L357 165 H159z" fill="#A0573E"/>';
+    s += `<path d="M70 160 L112 84 L154 160 V240 H70z" fill="${wand}"/><rect x="154" y="160" width="190" height="80" fill="${wandS}"/>`;
+    for (let j=auf?1:0;j<(auf?4:5);j++) for (let i=auf?1:0;i<(auf?8:9);i++) {
+      const y1=80+j*17, y2=y1+16, d1=j*9.4, d2=(j+1)*9.4, x=112+i*22;
+      s += `<path d="M${x+d1} ${y1} h21 l${(d2-d1).toFixed(1)} 16 h-21z" fill="${ton(f,Math.round(r()*22-11))}"/>`;
+    }
+    s += `<rect x="98" y="150" width="28" height="30" fill="${glas}"/><rect x="98" y="198" width="28" height="42" fill="#8B7B63"/>`;
+    for (let i=0;i<4;i++) s += `<rect x="${178+i*40}" y="186" width="24" height="30" fill="${i===2?'#F0D9A0':glas}"/>`;
+  } else if (o.anwendung === 'Balkon') {
+    s += `<rect x="80" y="60" width="230" height="180" fill="${wand}"/><path d="M310 60 l34 12 V240 h-34z" fill="${wandS}"/>`;
+    for (let j=0;j<4;j++) for (let k=0;k<3;k++) {
+      const x=92+k*72, y=70+j*42;
+      s += `<rect x="${x+4}" y="${y}" width="54" height="26" fill="${r()>.7?'#F0D9A0':glas}"/>`;
+      for (let i=0;i<4;i++) s += p(x+i*15.5, y+18, 14.5, 17);
+    }
+  } else {
+    s += `<rect x="120" y="128" width="190" height="112" fill="${glas}"/><path d="M168 128V240M216 128V240M264 128V240" stroke="${wandS}" stroke-width="3"/>`;
+    for (let j=0;j<3;j++) for (let i=0;i<11;i++) s += `<path d="M${52+i*27+j*7} ${116-j*15} h26 l7 -14 h-26z" fill="${ton(f,Math.round(r()*30-8))}" fill-opacity=".92"/>`;
+    s += `<rect x="52" y="116" width="297" height="6" fill="#4A4740"/><path d="M70 122V240M330 122V240M200 122V240" stroke="#4A4740" stroke-width="5"/>`;
+  }
+  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--himmel1)"/><stop offset="1" style="stop-color:var(--himmel2)"/></linearGradient></defs><rect width="400" height="300" fill="url(#${g})"/><rect y="240" width="400" height="60" style="fill:var(--boden)"/>${s}</svg>`;
+}
+
+/* ---------- Auswahl ---------- */
+function km(a, b){
+  const q = Math.PI/180, x = Math.sin((b[0]-a[0])*q/2)**2 + Math.cos(a[0]*q)*Math.cos(b[0]*q)*Math.sin((b[1]-a[1])*q/2)**2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+const passt = o => (!z.segment || imSegment(o, z.segment)) && (!z.unter || o[z.segment.feld]===z.unter);
+function orte(){
+  if (z.firma) return [];
+  const m = new Map();
+  PRIVAT.filter(passt).forEach(h => { const e = m.get(h.ort) || { ort:h.ort, lat:h.lat, lon:h.lon, n:0, kwp:0 }; e.n++; e.kwp += h.leistung_kwp; m.set(h.ort, e); });
+  return [...m.values()].sort(z.zentrum ? (a,b) => km(z.zentrum,[a.lat,a.lon]) - km(z.zentrum,[b.lat,b.lon]) : (a,b) => a.ort.localeCompare(b.ort,'de'));
+}
+const haeuser = n => n===1 ? '1 Haus' : n + ' Häuser';
+function treffer(){
+  const l = OBJ.filter(o => passt(o)
+    && (!z.firma || Object.values(o.kette).includes(z.firma)));
+  return z.zentrum ? l.sort((a,b) => km(z.zentrum,[a.lat,a.lon]) - km(z.zentrum,[b.lat,b.lon])) : l;
+}
+const distanz = o => z.zentrum ? `, ${Math.round(km(z.zentrum,[o.lat,o.lon]))} km entfernt` : '';
+const kachel = o => `<span class="bild">${bild(o)}</span><h3>${esc(o.name)}</h3><p>${esc(o.ort)}, ${leistung(o.leistung_kwp)}${distanz(o)}</p>`;
+
+/* ---------- Karte ---------- */
+let map = null, pins = null, punkte = null, ziel = null;
+function L_da(){ return typeof window.L !== 'undefined'; }
+if (L_da()) {
+  map = L.map('map', { zoomControl:false });
+  map.setView([47.3,8], 9);
+  L.control.zoom({ position:'bottomright' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:17,
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  punkte = L.layerGroup().addTo(map);
+  pins = (L.markerClusterGroup ? L.markerClusterGroup({ showCoverageOnHover:false, maxClusterRadius:55,
+    iconCreateFunction: c => L.divIcon({ className:'', iconSize:[pinGroesse(),pinGroesse()], html:`<div class="bund">${c.getChildCount()}</div>` }) })
+    : L.layerGroup()).addTo(map);
+}
+function pinGroesse(){ return Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 3.4); }
+function zeigeOrt(e){ if (map) { map.setView([e.lat,e.lon], 13); punkte.eachLayer(m => { if (m.ort===e.ort) m.openTooltip(); }); } }
+function zeigePins(l, einpassen, dorf = []){
+  if (!map) return;
+  pins.clearLayers(); punkte.clearLayers();
+  dorf.forEach(e => { const m = L.marker([e.lat,e.lon], { zIndexOffset:-1000, alt:e.ort, icon:L.divIcon({ className:'', iconSize:[44,44], html:'<div class="punkt"><i></i></div>' }) });
+    m.ort = e.ort; m.bindTooltip(`${esc(e.ort)}: ${haeuser(e.n)}`, { direction:'top', offset:[0,-8] }); m.on('click', () => m.openTooltip()); m.addTo(punkte); });
+  const g = pinGroesse();
+  const neu = l.map(o => L.marker([o.lat,o.lon], { title:o.name, alt:o.name, riseOnHover:true,
+    icon:L.divIcon({ className:'', iconSize:[g,g], html:`<div class="pin">${bild(o)}</div>` }) })
+    .on('click', () => oeffne(o.id)));
+
+  if (ziel) { ziel.remove(); ziel = null; }
+  if (z.zentrum) ziel = L.circleMarker(z.zentrum, { radius:10, color:'#211F1A', weight:3, fillColor:'#E9A83C', fillOpacity:1 }).addTo(map);
+  const alle = [...l, ...dorf];
+  if (einpassen && alle.length) {
+    const nah = z.zentrum ? [z.zentrum, ...(l.length ? l : dorf).slice(0,3).map(o => [o.lat,o.lon])] : alle.map(o => [o.lat,o.lon]);
+    map.fitBounds(nah, { padding:[g,g], maxZoom:12, animate:false });
+  }
+  if (pins.addLayers) pins.addLayers(neu); else neu.forEach(m => pins.addLayer(m));
+}
+
+/* ---------- Hauptansicht ---------- */
+function chips(){
+  $('fSeg').innerHTML = S.segmente.map((s,i) => [s, i, [...OBJ,...PRIVAT].filter(o => imSegment(o,s)).length]).filter(x => x[2]).map(([s,i,n]) =>
+    `<button class="knopf chip" aria-pressed="${z.segment===s}" data-i="${i}">${esc(s.name)}<span>${n}</span></button>`).join('');
+  $('fSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const s = S.segmente[b.dataset.i]; z.segment = z.segment===s ? null : s; z.unter = null; zeichne(); });
+  const seg = z.segment;
+  $('fUnt').innerHTML = seg && seg.werte ? seg.werte.filter(w => [...OBJ,...PRIVAT].some(o => o[seg.feld]===w)).map(w =>
+    `<button class="knopf chip" aria-pressed="${z.unter===w}" data-w="${esc(w)}">${esc(w)}</button>`).join('') : '';
+  $('fUnt').querySelectorAll('button').forEach(b => b.onclick = () => { z.unter = z.unter===b.dataset.w ? null : b.dataset.w; zeichne(); });
+}
+function zeichne(){
+  const l = treffer(), dorf = orte(), nPriv = dorf.reduce((s,e) => s + e.n, 0);
+  chips();
+  $('stand').textContent = (l.length===1 ? '1 Objekt' : l.length + ' Objekte')
+    + (nPriv ? ' und ' + (nPriv===1 ? '1 privates Haus' : nPriv + ' private Häuser') : '')
+    + (l.length || nPriv ? ', ' + leistung(l.reduce((s,o) => s + o.leistung_kwp, 0) + dorf.reduce((s,e) => s + e.kwp, 0)) : '')
+    + (z.firma ? ' mit ' + z.firma : '') + (z.zentrum ? ', nächste zu ' + z.ortName + ' zuerst' : '');
+  $('btnAlle').hidden = !(z.segment || z.firma || z.zentrum);
+  $('karten').innerHTML = l.map(o => `<button class="karte" data-id="${esc(o.id)}">${kachel(o)}</button>`).join('')
+    + (dorf.length ? `<section class="privat"><h3>Private Häuser nach Ort</h3><ul>${dorf.map((e,i) => `<li><button data-ort="${i}">${esc(e.ort)}<span>${haeuser(e.n)}, ${leistung(e.kwp)}</span></button></li>`).join('')}</ul></section>` : '')
+    + (!l.length && !dorf.length ? '<p>Dazu haben wir noch kein gebautes Objekt. Tippen Sie auf «Alle zeigen».</p>' : '');
+  $('karten').querySelectorAll('[data-ort]').forEach(b => b.onclick = () => zeigeOrt(dorf[b.dataset.ort]));
+  $('karten').querySelectorAll('.karte').forEach(b => b.onclick = () => oeffne(b.dataset.id));
+  $('karten').scrollTop = 0;
+  $('btnMerk').textContent = 'Merkliste' + (z.merk.length ? ' (' + z.merk.length + ')' : '');
+  zeigePins(l, true, dorf);
+}
+function filterWeg(){ z = Object.assign(leer(), { merk:z.merk }); $('ort').value = ''; zeichne(); }
+
+/* ---------- Objekt ---------- */
+/* Nur bei standort:"genau": QR-Code zum Mitnehmen aufs Handy */
+function hinweg(o){
+  if (o.standort !== 'genau') return '';
+  const url = `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lon}`;
+  let qr = '';
+  try { const q = window.qrcode(0,'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize:4, margin:12, scalable:true }); } catch(e) { return ''; }
+  return `<div class="hin">${qr}<p><b>Vor Ort anschauen</b>Mit dem Handy scannen, der Weg öffnet sich in Google Maps.${S.demo ? ' In der Demo führt er nur ins Ortszentrum.' : ''}</p><a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">Weg in Google Maps öffnen</a></div>`;
+}
+function oeffne(id){
+  const o = OBJ.find(x => x.id === id); if (!o) return;
+  offen = id;
+  const drin = z.merk.includes(id);
+  $('blatt').innerHTML = `<div class="gross">${bild(o)}</div><div class="inhalt">
+    <div class="oben"><button class="knopf" data-zu>Schliessen</button></div>
+    <h2>${esc(o.name)}</h2><p class="ort">${o.standort==='genau' && o.adresse ? esc(o.adresse) + ', ' : ''}${esc(o.ort)}${o.standort==='genau' ? '' : ' (Standort ungefähr)'}, ${esc(o.jahr)}${distanz(o)}</p><p class="text">${esc(o.text)}</p>
+    <dl class="werte"><div><dt>Leistung</dt><dd>${leistung(o.leistung_kwp)}</dd></div>${o.flaeche_m2 ? `<div><dt>Fläche</dt><dd>${o.flaeche_m2.toLocaleString('de-CH')} m²</dd></div>` : ''}<div><dt>Art</dt><dd>${esc(o.anwendung)}</dd></div>${o.farbname ? `<div><dt>Farbe</dt><dd>${esc(o.farbname)}</dd></div>` : ''}</dl>
+    <ul class="kette">${S.rollen.filter(r => o.kette[r[0]]).map(([k,label]) => {
+      const n = OBJ.filter(x => Object.values(x.kette).includes(o.kette[k])).length;
+      return `<li><button data-firma="${esc(o.kette[k])}"><span>${esc(label)}</span>${esc(o.kette[k])}<em>${n===1?'1 Objekt':n+' Objekte'} ansehen</em></button></li>`; }).join('')}</ul>
+    ${hinweg(o)}<div class="aktionen"><button class="knopf haupt" data-merk>${drin ? 'Von Merkliste entfernen' : 'So etwas möchte ich'}</button></div></div>`;
+  $('blatt').hidden = false;
+  $('blatt').querySelector('[data-zu]').onclick = zu;
+  $('blatt').querySelector('[data-merk]').onclick = () => { merke(id); zu(); if (!$('merk').hidden) merkliste(); };
+  $('blatt').querySelectorAll('[data-firma]').forEach(b => b.onclick = () => {
+    z = Object.assign(leer(), { merk:z.merk, firma:b.dataset.firma }); $('ort').value = '';
+    zu(); $('merk').hidden = true; zeichne(); });
+  $('blatt').querySelector('[data-zu]').focus();
+}
+function zu(){ $('blatt').hidden = true; offen = null; }
+function merke(id){
+  z.merk = z.merk.includes(id) ? z.merk.filter(x => x!==id) : [...z.merk, id];
+  $('btnMerk').textContent = 'Merkliste' + (z.merk.length ? ' (' + z.merk.length + ')' : '');
+}
+
+/* ---------- Merkliste und Anfrage ---------- */
+function merkliste(){
+  const l = z.merk.map(id => OBJ.find(o => o.id===id));
+  $('merk').innerHTML = `<div class="oben"><h2>Ihre Merkliste</h2><button class="knopf" data-zu>Schliessen</button></div>`
+    + (l.length ? `<div class="raster">${l.map(o => `<div><button class="karte" data-id="${esc(o.id)}">${kachel(o)}</button><button class="knopf" data-weg="${esc(o.id)}">Entfernen</button></div>`).join('')}</div>
+      <button class="knopf haupt" data-anfrage>Beratung anfragen</button>`
+    : '<p>Noch leer. Öffnen Sie ein Objekt und tippen Sie auf «So etwas möchte ich».</p>');
+  $('merk').hidden = false;
+  $('merk').querySelector('[data-zu]').onclick = () => { $('merk').hidden = true; };
+  $('merk').querySelectorAll('[data-id]').forEach(b => b.onclick = () => oeffne(b.dataset.id));
+  $('merk').querySelectorAll('[data-weg]').forEach(b => b.onclick = () => { merke(b.dataset.weg); merkliste(); });
+  const a = $('merk').querySelector('[data-anfrage]');
+  if (a) a.onclick = () => window.SF_ANFRAGE.open({
+    titel:'Beratung anfragen', einleitung:'Wir melden uns bei Ihnen und nehmen Ihre Merkliste als Ausgangspunkt.',
+    betreff:'Beratung aus dem Showroom',
+    zustimmung:'Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben für die Kontaktaufnahme verwenden.',
+    zeilen: l.map((o,i) => ['Objekt ' + (i+1), `${o.name}, ${o.ort} (${o.anwendung}, ${leistung(o.leistung_kwp)})`]) });
+}
+
+/* ---------- Ortssuche ---------- */
+$('suche').onsubmit = e => {
+  e.preventDefault();
+  const q = $('ort').value.trim(); if (!q) return;
+  $('ort').blur(); $('stand').textContent = 'Ort wird gesucht';
+  const lauf = sitzung;
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&countrycodes=ch,de,fr,at,it,li&q=' + encodeURIComponent(q))
+    .then(r => { if (!r.ok) throw 0; return r.json(); }).then(a => {
+      if (lauf !== sitzung) return;
+      if (!a.length) { $('stand').textContent = `«${q}» nicht gefunden. Bitte Schreibweise prüfen.`; return; }
+      z.zentrum = [+a[0].lat, +a[0].lon]; z.ortName = String(a[0].display_name || q).split(',')[0]; zeichne();
+    }).catch(() => { if (lauf === sitzung) $('stand').textContent = 'Die Ortssuche ist gerade nicht erreichbar.'; });
+};
+
+/* ---------- Ruhezustand: nichts vom letzten Gast stehen lassen ---------- */
+let uhr, uhr2, sitzung = 0, sb = 0, dia;
+const param = +new URLSearchParams(location.search).get('ruhe');
+const RUHE = (param > 0 ? param : S.ruhe_sekunden) * 1000;
+function wach(){
+  clearTimeout(uhr); clearTimeout(uhr2); $('frage').hidden = true;
+  if (!$('start').hidden) return;
+  uhr = setTimeout(() => { $('frage').hidden = false; $('btnDa').focus(); uhr2 = setTimeout(startbild, Math.min(15000, RUHE)); }, RUHE);
+}
+function naechstes(){ $('startbild').innerHTML = bild(OBJ[sb++ % OBJ.length]); }
+function startbild(){
+  clearTimeout(uhr); clearTimeout(uhr2); sitzung++;
+  z = leer(); $('ort').value = ''; zu(); $('merk').hidden = true; $('frage').hidden = true; window.SF_ANFRAGE.close();
+  $('app').inert = true; $('start').hidden = false; zeichne(); naechstes(); clearInterval(dia); dia = setInterval(naechstes, 7000);
+}
+$('start').onclick = () => { clearInterval(dia); $('start').hidden = true; $('app').inert = false; if (map) { map.invalidateSize(); zeichne(); } wach(); };
+['pointerdown','keydown','wheel','touchmove'].forEach(e => document.addEventListener(e, wach, { passive:true, capture:true }));
+$('btnDa').onclick = wach;
+
+$('firma').textContent = S.name; $('demo').hidden = !S.demo;
+$('btnMerk').onclick = merkliste; $('btnAlle').onclick = filterWeg;
+$('btnVoll').hidden = !document.fullscreenEnabled;
+$('btnVoll').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('btnThema').onclick = () => {
+  const d = document.documentElement, dunkel = d.dataset.theme ? d.dataset.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dunkel ? 'light' : 'dark'; try { localStorage.setItem('sf-theme', d.dataset.theme); } catch(e) {}
+};
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !document.querySelector('.sfa-backdrop')) { if (offen) zu(); else $('merk').hidden = true; } });
+startbild();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SunForge · Referenzen</title>
+<meta name="description" content="Gebaute Solararchitektur auf der Karte: Referenzgebäude mit eingesetzten Produkten und Beteiligten.">
+<script>/* Theme vor dem ersten Rendern setzen (kein Aufblitzen) */
+try{var t=localStorage.getItem('sf-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --bg:#F7F5F0; --bg2:#EFECE4; --ink:#211F1A; --muted:#5D5A50; --faint:#6B675C;
+    --line:#DAD5C8; --sun:#8A5E06; --sun-bg:#E9A83C;
+    --glass:#181B1F; --glass2:#21262C; --terra:#9C5638; --moss:#5C7050;
+    --tile-filter:none;
+  }
+  :root[data-theme="dark"]{
+    --bg:#141613; --bg2:#1B1E1A; --ink:#EDEAE2; --muted:#A6A294; --faint:#8C887B;
+    --line:#2E312B; --sun:#E0A440; --sun-bg:#E9A83C;
+    --glass:#101317; --glass2:#1A1F25; --terra:#9C5638; --moss:#5C7050;
+    --tile-filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#141613; --bg2:#1B1E1A; --ink:#EDEAE2; --muted:#A6A294; --faint:#8C887B;
+      --line:#2E312B; --sun:#E0A440; --sun-bg:#E9A83C;
+      --glass:#101317; --glass2:#1A1F25; --terra:#9C5638; --moss:#5C7050;
+      --tile-filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5);
+    }
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:'Archivo',system-ui,sans-serif;font-size:16px;line-height:1.55}
+  a{color:inherit}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+
+  header{display:flex;align-items:center;gap:16px;padding:20px 24px;flex-wrap:wrap}
+  .wordmark{font-weight:600;letter-spacing:.14em;font-size:14px;text-decoration:none}
+  .wordmark b{color:var(--sun)}
+  header .right{margin-left:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .navlink{font-size:13px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--muted)}
+  .navlink:hover{color:var(--ink)}
+  .theme{color:var(--muted);font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;line-height:1;background:none;font-family:inherit;cursor:pointer}
+
+  .kopf{padding:40px 0 24px}
+  .tag{display:block;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin-bottom:16px}
+  .tag i{font-style:normal;color:var(--sun);margin-right:10px}
+  h1{font-family:'Fraunces',Georgia,serif;font-weight:300;font-size:clamp(30px,4.2vw,48px);line-height:1.1;letter-spacing:-.01em}
+  .kopf p{color:var(--muted);max-width:60ch;margin-top:12px}
+
+  /* Karte */
+  .maprow{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  #ortSuche{font-family:inherit;font-size:15px;color:var(--ink);background:var(--bg2);
+    border:1px solid var(--line);border-radius:999px;padding:10px 18px;min-width:min(260px,70vw)}
+  #ortSuche:focus-visible{outline:2px solid var(--sun-bg);outline-offset:1px}
+  #radius{font-family:inherit;font-size:13px;color:var(--ink);background:var(--bg2);
+    border:1px solid var(--line);border-radius:999px;padding:10px 14px}
+  .tagchip{font-family:inherit;font-size:12.5px;color:var(--muted);background:none;cursor:pointer;
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+  .tagchip.on{border-color:var(--sun);color:var(--sun)}
+  .rcard .dist{color:var(--sun);font-size:12.5px;font-weight:500}
+  .btn{
+    font-family:inherit;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;
+    padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer;
+  }
+  .btn:hover{border-color:var(--ink)}
+  .status{font-size:13px;color:var(--faint)}
+  #map{height:clamp(340px,56vh,560px);border-radius:16px;border:1px solid var(--line);z-index:1}
+  .leaflet-tile{filter:var(--tile-filter)}
+  .leaflet-container{background:var(--bg2);font:inherit}
+  .pin{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+    background:var(--sun-bg);border:2px solid #231A05;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .leaflet-popup-content-wrapper{background:var(--bg);color:var(--ink);border-radius:12px;border:1px solid var(--line)}
+  .leaflet-popup-tip{background:var(--bg)}
+  .pop{width:220px;font-family:'Archivo',sans-serif}
+  .pop .thumb{display:grid;gap:2px;height:84px;border-radius:8px;overflow:hidden;margin-bottom:10px}
+  .pop .thumb i{background:var(--glass2)}
+  .pop h3{font-family:'Fraunces',Georgia,serif;font-weight:400;font-size:17px;line-height:1.2}
+  .pop .ort{color:var(--faint);font-size:12px;margin:2px 0 6px}
+  .pop p{font-size:13px;color:var(--muted)}
+  .pop a{color:var(--sun);font-size:13px}
+
+  /* Liste */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;padding:34px 0 70px}
+  .rcard{border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+  .rcard .thumb{display:grid;gap:2px;aspect-ratio:16/7;cursor:pointer}
+  .rcard .thumb i{background:var(--glass2)}
+  .rcard .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:5px}
+  .rcard h3{font-family:'Fraunces',Georgia,serif;font-weight:400;font-size:20px}
+  .rcard .ort{color:var(--faint);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+  .rcard p{color:var(--muted);font-size:14px}
+  .kette{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.7}
+  .kette b{font-weight:500;color:var(--ink)}
+  .kette a{color:var(--sun)}
+  .hinweis{color:var(--faint);font-size:12.5px;margin-top:8px}
+
+  footer{border-top:1px solid var(--line);color:var(--faint);font-size:12.5px;padding:26px 24px 36px;text-align:center;line-height:1.8}
+  .hidden{display:none}
+</style>
+<meta name="robots" content="noindex">
+<script src="config.js"></script>
+<script src="gate.js"></script>
+</head>
+<body>
+
+<header>
+  <a class="wordmark" href="index.html">SUN<b>FORGE</b></a>
+  <div class="right">
+    <a class="navlink" href="showroom.html" data-cfg="hersteller">Hersteller</a>
+    <a class="navlink" href="installateure.html" data-cfg="installateure">Installateure</a>
+    <a class="navlink" href="konfigurator.html">Konfigurator</a>
+    <button class="theme" id="themeBtn" aria-label="Design umschalten">◐</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="kopf">
+    <span class="tag"><i>Referenzen</i>Gebaute Solararchitektur — Built Work</span>
+    <h1>Was schon steht – wo Sie suchen.</h1>
+    <p>Ort eingeben, Umkreis wählen, nach Art filtern: Referenzgebäude mit eingesetzten Produkten und Beteiligten. Standorte als Ortsangabe (ungefähr); Fotos folgen mit Freigabe der Bildrechte – bis dahin steht das Fassadenmotiv.</p>
+  </div>
+
+  <div class="maprow">
+    <input type="search" id="ortSuche" placeholder="Ort suchen, z.B. Brüssel" aria-label="Ort suchen">
+    <select id="radius" aria-label="Umkreis">
+      <option value="25">25 km</option>
+      <option value="50" selected>50 km</option>
+      <option value="100">100 km</option>
+      <option value="250">250 km</option>
+    </select>
+    <button class="btn" id="btnSuche">Suchen</button>
+    <button class="btn" id="btnReset" hidden>Zurücksetzen</button>
+    <span class="status" id="geoStatus" aria-live="polite"></span>
+  </div>
+  <div class="maprow" id="tagrow" aria-label="Nach Art filtern"></div>
+  <div id="map" role="application" aria-label="Karte der Referenzgebäude"></div>
+
+  <div class="grid" id="rgrid"></div>
+</div>
+
+<footer>SunForge Beta · Referenzangaben aus öffentlichen Quellen, ohne Gewähr; Beteiligte können Einträge verifizieren oder ergänzen lassen.</footer>
+
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function(){
+"use strict";
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+var CFG = window.SF_CONFIG || {zeige:{},filter:{}};
+document.querySelectorAll('[data-cfg]').forEach(function(el){
+  if (CFG.zeige && CFG.zeige[el.dataset.cfg] === false) el.classList.add('hidden');
+});
+
+var alle = (window.SUNFORGE_DATA && window.SUNFORGE_DATA.referenzen) || [];
+var fH = CFG.filter && CFG.filter.referenz_hersteller;
+var fA = CFG.filter && CFG.filter.referenz_ausfuehrung;
+var REFS = alle.filter(function(r){
+  if (fH && fH.indexOf((r.kette||{}).hersteller) < 0) return false;
+  if (fA && fA.indexOf((r.kette||{}).ausfuehrung) < 0) return false;
+  return true;
+});
+var PAL_NAMEN = {};
+((window.SUNFORGE_DATA||{}).paletten||[]).forEach(function(p){ PAL_NAMEN[p.slug] = p.hersteller.name; });
+
+/* Fassadenmotiv als Platzhalterbild — deterministisch aus der id */
+function motiv(r, cols, cells){
+  var seed = 0; String(r.id).split('').forEach(function(c){ seed = (seed*31 + c.charCodeAt(0)) % 9973; });
+  var akzent = r.tags && r.tags.indexOf('farbig')>=0 ? 'var(--terra)' :
+               r.tags && r.tags.indexOf('dachziegel')>=0 ? 'var(--moss)' : 'var(--sun-bg)';
+  var html = '';
+  for (var i=0;i<cells;i++){
+    var a = ((seed + i*7) % 11) === 0;
+    html += '<i style="background:' + (a ? akzent : ((seed+i)%3 ? 'var(--glass)' : 'var(--glass2)')) + '"></i>';
+  }
+  return { html: html, cols: cols };
+}
+function thumbHtml(r, cls, cols, cells){
+  var m = motiv(r, cols, cells);
+  return '<div class="'+cls+'" style="grid-template-columns:repeat('+m.cols+',1fr)" aria-hidden="true">'+m.html+'</div>';
+}
+
+function ketteHtml(r){
+  var k = r.kette || {};
+  var h = k.hersteller ? (PAL_NAMEN[k.hersteller]
+      ? '<a href="showroom.html#'+esc(k.hersteller)+'">'+esc(PAL_NAMEN[k.hersteller])+'</a>'
+      : esc(k.hersteller)) : '—';
+  return '<b>Produkt</b> '+h+'<br>'
+    + '<b>Fachplanung</b> '+(k.fachplanung?esc(k.fachplanung):'<span style="color:var(--faint)">offen</span>')+'<br>'
+    + '<b>Ausführung</b> '+(k.ausfuehrung?esc(k.ausfuehrung):'<span style="color:var(--faint)">offen</span>');
+}
+
+/* ---------- Karte ---------- */
+var map = L.map('map', { scrollWheelZoom: false }).setView([46.9, 8.2], 7);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+var pinIcon = L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [16,16], iconAnchor: [8,16], popupAnchor: [0,-14] });
+var marker = {}, kreis = null;
+var zustand = { tags: [], zentrum: null, ortName: '', radiusKm: 50 };
+
+var TAGL = { fassade_hinterlueftet:'Fassade', dachziegel:'Dachziegel', ueberdachung:'Überdachung',
+  farbig:'Farbig', denkmalschutz:'Denkmalschutz', custom:'Massanfertigung' };
+
+function distKm(a, b){
+  var R = 6371, dLat = (b[0]-a[0])*Math.PI/180, dLon = (b[1]-a[1])*Math.PI/180;
+  var x = Math.sin(dLat/2)*Math.sin(dLat/2) +
+          Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+function sichtbar(){
+  return REFS.filter(function(r){
+    if (typeof r.lat !== 'number' || typeof r.lon !== 'number') return false;
+    if (zustand.tags.length && !zustand.tags.some(function(t){ return (r.tags||[]).indexOf(t) >= 0; })) return false;
+    return true;
+  }).map(function(r){
+    var d = zustand.zentrum ? distKm(zustand.zentrum, [r.lat, r.lon]) : null;
+    return { r: r, d: d };
+  }).filter(function(x){
+    return zustand.zentrum ? x.d <= zustand.radiusKm : true;
+  }).sort(function(a, b){ return (a.d||0) - (b.d||0); });
+}
+
+function popHtml(r){
+  return '<div class="pop">'
+    + thumbHtml(r, 'thumb', 7, 21)
+    + '<h3>'+esc(r.name)+'</h3>'
+    + '<div class="ort">'+esc(r.ort)+(r.land && r.land!=='CH' ? ', '+esc(r.land) : '')+' · Standort ungefähr</div>'
+    + '<p>'+esc(r.beschreibung||'')+'</p>'
+    + '<p style="margin-top:6px">'+ketteHtml(r)+'</p>'
+    + '</div>';
+}
+
+function renderAll(){
+  Object.keys(marker).forEach(function(id){ map.removeLayer(marker[id]); });
+  marker = {};
+  var liste = sichtbar();
+  liste.forEach(function(x){
+    var m = L.marker([x.r.lat, x.r.lon], { icon: pinIcon, title: x.r.name }).addTo(map);
+    m.bindPopup(popHtml(x.r));
+    marker[x.r.id] = m;
+  });
+
+  var st = document.getElementById('geoStatus');
+  if (zustand.zentrum) {
+    if (liste.length) {
+      st.textContent = liste.length + (liste.length===1?' Referenz':' Referenzen') + ' im Umkreis von ' + zustand.radiusKm + ' km um ' + zustand.ortName;
+    } else {
+      var alle = REFS.filter(function(r){ return typeof r.lat==='number'; })
+        .map(function(r){ return { r:r, d: distKm(zustand.zentrum, [r.lat, r.lon]) }; })
+        .sort(function(a,b){ return a.d-b.d; });
+      st.textContent = 'Keine Referenz im Umkreis von ' + zustand.radiusKm + ' km um ' + zustand.ortName
+        + (alle.length ? ' — nächstgelegene: ' + alle[0].r.name + ' (' + Math.round(alle[0].d) + ' km)' : '');
+    }
+  } else st.textContent = '';
+
+  document.getElementById('rgrid').innerHTML = liste.length ? liste.map(function(x){
+    var r = x.r;
+    return '<div class="rcard">'
+      + '<div data-ref="'+esc(r.id)+'" style="display:contents">'+thumbHtml(r, 'thumb', 10, 30)+'</div>'
+      + '<div class="body">'
+      + '<span class="ort">'+esc(r.ort)+(r.land && r.land!=='CH' ? ' · '+esc(r.land) : '')
+      + (x.d !== null ? ' <span class="dist">· '+Math.round(x.d)+' km</span>' : '')+'</span>'
+      + '<h3>'+esc(r.name)+'</h3>'
+      + '<p>'+esc(r.beschreibung||'')+'</p>'
+      + '<div class="kette">'+ketteHtml(r)+'</div>'
+      + (r.verifiziert===false ? '<p class="hinweis">Angaben aus öffentlichen Quellen, noch nicht verifiziert.</p>' : '')
+      + '</div></div>';
+  }).join('') : '<p style="color:var(--muted);padding-bottom:50px">Keine Referenzen für diese Auswahl.</p>';
+
+  document.querySelectorAll('[data-ref]').forEach(function(el){
+    el.addEventListener('click', function(){
+      var m = marker[el.dataset.ref];
+      if (m) { map.setView(m.getLatLng(), 12); m.openPopup(); window.scrollTo({top:0,behavior:'smooth'}); }
+    });
+  });
+}
+
+/* Tag-Chips aus den vorhandenen Referenzen */
+(function(){
+  var vorhanden = [];
+  REFS.forEach(function(r){ (r.tags||[]).forEach(function(t){ if (vorhanden.indexOf(t)<0) vorhanden.push(t); }); });
+  document.getElementById('tagrow').innerHTML = vorhanden.map(function(t){
+    return '<button type="button" class="tagchip" data-tag="'+esc(t)+'">'+esc(TAGL[t]||t)+'</button>';
+  }).join('');
+  document.querySelectorAll('.tagchip').forEach(function(ch){
+    ch.addEventListener('click', function(){
+      var t = ch.dataset.tag, i = zustand.tags.indexOf(t);
+      if (i >= 0) zustand.tags.splice(i, 1); else zustand.tags.push(t);
+      ch.classList.toggle('on', i < 0);
+      renderAll();
+    });
+  });
+})();
+
+/* Ortssuche über Nominatim (OpenStreetMap) */
+function sucheOrt(){
+  var q = document.getElementById('ortSuche').value.trim();
+  var st = document.getElementById('geoStatus');
+  if (!q) return;
+  st.textContent = 'Suche «' + q + '» …';
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&q=' + encodeURIComponent(q))
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if (!res || !res.length) { st.textContent = 'Ort «' + q + '» nicht gefunden.'; return; }
+      zustand.zentrum = [parseFloat(res[0].lat), parseFloat(res[0].lon)];
+      zustand.ortName = (res[0].display_name || q).split(',')[0];
+      zustand.radiusKm = parseInt(document.getElementById('radius').value, 10);
+      if (kreis) map.removeLayer(kreis);
+      kreis = L.circle(zustand.zentrum, { radius: zustand.radiusKm * 1000,
+        color: 'var(--sun-bg)', weight: 1.5, fillColor: 'var(--sun-bg)', fillOpacity: .07 }).addTo(map);
+      map.fitBounds(kreis.getBounds(), { padding: [20, 20] });
+      document.getElementById('btnReset').hidden = false;
+      renderAll();
+    })
+    .catch(function(){ st.textContent = 'Ortssuche zurzeit nicht erreichbar.'; });
+}
+document.getElementById('btnSuche').addEventListener('click', sucheOrt);
+document.getElementById('ortSuche').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); sucheOrt(); } });
+document.getElementById('radius').addEventListener('change', function(){
+  if (zustand.zentrum) { document.getElementById('ortSuche').dispatchEvent(new Event('x')); sucheOrt(); }
+});
+document.getElementById('btnReset').addEventListener('click', function(){
+  zustand.zentrum = null; zustand.ortName = '';
+  if (kreis) { map.removeLayer(kreis); kreis = null; }
+  document.getElementById('ortSuche').value = '';
+  document.getElementById('btnReset').hidden = true;
+  map.setView([46.9, 8.2], 7);
+  renderAll();
+});
+
+renderAll();
+})();
+
+/* Hell/Dunkel: Standard = Systemeinstellung, Umschalter merkt die Wahl */
+(function(){
+  const root = document.documentElement, btn = document.getElementById('themeBtn');
+  const mq = window.matchMedia('(prefers-color-scheme: light)');
+  function istDunkel(){ return root.dataset.theme ? root.dataset.theme === 'dark' : !mq.matches; }
+  function beschrifte(){
+    if(!btn) return;
+    btn.textContent = istDunkel() ? '☀' : '☾';
+    btn.setAttribute('aria-label', istDunkel() ? 'Helles Design aktivieren' : 'Dunkles Design aktivieren');
+  }
+  if(btn) btn.addEventListener('click', function(){
+    const neu = istDunkel() ? 'light' : 'dark';
+    root.dataset.theme = neu;
+    try { localStorage.setItem('sf-theme', neu); } catch(e) {}
+    beschrifte();
+  });
+  if (mq.addEventListener) mq.addEventListener('change', beschrifte);
+  beschrifte();
+})();
+</script>
+</body>
+</html>
